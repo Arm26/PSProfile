@@ -64,6 +64,38 @@ textarea{min-height:100px}
 .order span.n{flex:1}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;z-index:20}
 #toast.show{opacity:1}
+/* ---------- ดีไซน์สมัยใหม่ ---------- */
+body{background:radial-gradient(900px 500px at 100% 0,color-mix(in srgb,var(--accent) 12%,transparent),transparent),var(--bg);background-attachment:fixed}
+#progress{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--accent),#22d3ee);transform:scaleX(0);transform-origin:left;z-index:10}
+.top{background:color-mix(in srgb,var(--card) 75%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+nav a{border-radius:22px;transition:background .2s}
+nav a:hover{background:var(--soft)}
+nav a.on{background:var(--accent);color:var(--on-accent)}
+.herobox{position:relative;overflow:hidden;border-radius:28px;margin-top:24px;border:1px solid var(--line);background:linear-gradient(135deg,var(--soft),var(--card) 70%)}
+#circuit{position:absolute;inset:0;width:100%;height:100%;color:var(--accent);pointer-events:none}
+.herobox .hero{position:relative;padding:clamp(24px,5vw,56px)}
+.hero h1{background:linear-gradient(90deg,var(--ink) 40%,var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:.1em}
+.photo{box-shadow:0 0 0 6px var(--card),0 20px 50px color-mix(in srgb,var(--accent) 35%,transparent)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;text-align:center}
+.stat b{display:block;font-size:2.2rem;line-height:1.2;color:var(--accent)}
+.card{border-radius:18px;transition:transform .25s,box-shadow .25s,border-color .25s}
+.grid .card:not(:has(.tools)):hover{transform:translateY(-6px);border-color:var(--accent);box-shadow:0 14px 32px color-mix(in srgb,var(--accent) 22%,transparent)}
+.btn{border-radius:24px;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 25%,transparent)}
+h2{position:relative}
+section h2::after{content:"";display:block;width:48px;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent),#22d3ee);margin-top:6px}
+
+.anim{opacity:0;translate:0 24px}
+.anim.in{opacity:1;translate:0 0;transition:opacity .6s,translate .6s,transform .25s,box-shadow .25s}
+figure{margin:0}
+figure .shot{height:auto;max-height:520px;width:100%;object-fit:contain}
+.video{width:100%;aspect-ratio:16/9;border:0;border-radius:18px}
+.addbar{align-items:center;margin-bottom:16px}
+.order input[type=text]{flex:1;min-width:0}
+.order{flex-wrap:wrap}
+.order .handle{padding:6px}
+
 @media (max-width:760px){
   #menuBtn{display:inline-flex}
   .brand{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1rem}
@@ -71,7 +103,12 @@ textarea{min-height:100px}
   nav{display:none;order:5;width:100%;flex-direction:column}
   nav.open{display:flex}
 }
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{
+  #progress,#circuit,.stats{display:none!important}
+  .anim{opacity:1!important;translate:none!important}
+  body{background:#fff}
+  .hero h1{background:none;color:#000}
   :root,:root[data-mode=dark]{--bg:#fff;--card:#fff;--ink:#000;--muted:#333;--line:#bbb;--accent:#0d3f85;--soft:#eee}
   .no-print,.tools,.head .btn{display:none!important}
   body{font-size:11pt}

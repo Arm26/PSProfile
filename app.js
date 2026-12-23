@@ -19,6 +19,22 @@ const TYPES = {
   projects: { name: "ผลงาน", fields: [["title", "ชื่อผลงาน"], ["desc", "โจทย์ สิ่งที่ทำ ผลลัพธ์", "textarea"], ["tags", "เทคโนโลยี (คั่นด้วยจุลภาค ,)"], ["image", "ภาพผลงาน", "image"], ["link", "ลิงก์ผลงาน (https://)"]] },
   activities: { name: "ภาพกิจกรรม", fields: [["title", "ชื่อกิจกรรม"], ["year", "ปี"], ["desc", "รายละเอียด", "textarea"], ["image", "ภาพกิจกรรม", "image"]] }
 };
+const BLOCKS = {
+  heading: { name: "หัวข้อ", fields: [["text", "ข้อความหัวข้อ"]] },
+  text: { name: "ข้อความ", fields: [["text", "ข้อความ", "textarea"]] },
+  image: { name: "รูปภาพ", fields: [["image", "รูปภาพ", "image"], ["text", "คำบรรยายใต้ภาพ"]] },
+  button: { name: "ปุ่มลิงก์", fields: [["text", "ข้อความบนปุ่ม"], ["url", "ลิงก์ (https://)"]] },
+  video: { name: "วิดีโอ YouTube", fields: [["url", "ลิงก์ YouTube"], ["text", "คำบรรยาย"]] }
+};
+const isPageId = (id) => /^pg-[\w-]{1,60}$/.test(id);
+const builtIn = (id) => PAGES.some((p) => p[0] === id);
+// เมนู = ที่บันทึกไว้ + หน้ามาตรฐานที่ยังไม่มีในรายการ
+function menu() {
+  const saved = (data.site.menu || []).filter((m) => builtIn(m.id) || data.site.pages?.[m.id]);
+  const missing = PAGES.filter(([id]) => !saved.some((m) => m.id === id)).map(([id, label]) => ({ id, label, on: true }));
+  return [...saved, ...missing];
+}
+const pageImages = (site) => Object.values(site.pages || {}).flatMap((p) => p.blocks.map((b) => b.image)).filter(Boolean);
 const SITE_FIELDS = [["name", "ชื่อ-นามสกุล"], ["title", "ตำแหน่งที่สมัคร"], ["status", "สถานะ"], ["intro", "คำแนะนำตัวสั้น", "textarea"], ["summary", "สรุปตัวเอง (หน้า Resume)", "textarea"], ["email", "อีเมล"], ["phone", "โทรศัพท์"], ["location", "จังหวัด"], ["github", "ลิงก์ GitHub (https://)"], ["linkedin", "ลิงก์ LinkedIn (https://)"], ["photo", "รูปโปรไฟล์", "image"]];
 
 const list = (type) => data.items.filter((i) => i.type === type).sort((a, b) => a.order - b.order);
@@ -70,7 +86,7 @@ function contactLinks() {
 const VIEWS = {
   home() {
     const s = data.site;
-    const hero = `<div class="hero ${s.flip ? "flip" : ""}"><div class="text"><div class="year">${esc(s.status)}</div><h1>${esc(s.name)}</h1><h2>${esc(s.title)}</h2><p class="muted">${nl(s.intro)}</p><div class="actions"><a class="btn primary" href="#resume">ดู Resume</a><a class="btn" href="#contact">ติดต่อ</a></div></div><div class="pic">${img(s.photo, "รูปโปรไฟล์ " + s.name, "photo")}</div></div>`;
+    const hero = `<div class="herobox"><canvas id="circuit" aria-hidden="true"></canvas><div class="hero ${s.flip ? "flip" : ""}"><div class="text"><div class="year">${esc(s.status)}</div><h1>${esc(s.name)}</h1><h2>${esc(s.title)}</h2><p class="muted">${nl(s.intro)}</p><div class="actions"><a class="btn primary" href="#resume">ดู Resume</a><a class="btn" href="#contact">ติดต่อ</a></div></div><div class="pic">${img(s.photo, "รูปโปรไฟล์ " + s.name, "photo")}</div></div></div>` + stats();
     const blocks = s.blocks.filter((b) => b.on || editing).map((b) => {
       const html = section(b.id, { limit: 3, more: b.id === "projects" || b.id === "activities" ? "portfolio" : b.id });
       return editing ? `<div class="block editing ${b.on ? "" : "off"}" data-block="${b.id}"><button class="btn small block-handle handle">⠿ ลากย้ายทั้งส่วน</button> <button class="btn small" data-act="toggle" data-block="${b.id}">${b.on ? "ซ่อนส่วนนี้" : "แสดงส่วนนี้"}</button>${html}</div>` : html;
@@ -87,8 +103,148 @@ const VIEWS = {
   contact: () => `<section><h1>ติดต่อ</h1><div class="card">${contactLinks().map((c) => `<p>${c}</p>`).join("")}</div></section>`
 };
 
+function blockHtml(b) {
+  let body = "";
+  if (b.type === "heading") body = `<h2>${esc(b.text)}</h2>`;
+  else if (b.type === "text") body = `<p>${nl(b.text)}</p>`;
+  else if (b.type === "image") body = `<figure>${b.image ? img(b.image, b.text || "รูปภาพ", "shot", true) : img("", "", "shot")}${b.text ? `<figcaption class="muted">${esc(b.text)}</figcaption>` : ""}</figure>`;
+  else if (b.type === "button") body = safeUrl(b.url) ? `<p><a class="btn primary" href="${safeUrl(b.url)}" target="_blank" rel="noopener">${esc(b.text || "เปิดลิงก์")}</a></p>` : editing ? `<p class="muted">ปุ่มนี้ยังไม่มีลิงก์ https://</p>` : "";
+  else if (b.type === "video") {
+    const id = String(b.url || "").match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/embed\/)([\w-]{11})/)?.[1];
+    body = id ? `<iframe class="video" src="https://www.youtube-nocookie.com/embed/${id}" title="${esc(b.text || "วิดีโอ")}" allow="encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>${b.text ? `<p class="muted">${esc(b.text)}</p>` : ""}` : editing ? `<p class="muted">ลิงก์ YouTube ไม่ถูกต้อง</p>` : "";
+  }
+  const tools = editing ? `<div class="tools"><button class="btn small handle">⠿ ลาก</button><button class="btn small" data-act="bup" aria-label="เลื่อนขึ้น">↑</button><button class="btn small" data-act="bdown" aria-label="เลื่อนลง">↓</button><button class="btn small" data-act="bedit">แก้ไข</button><button class="btn small danger" data-act="bdel">ลบ</button></div>` : "";
+  return `<div class="pblock ${editing ? "card" : "reveal"}" data-bid="${esc(b.id)}">${body}${tools}</div>`;
+}
+function customView(id) {
+  const pg = data.site.pages[id];
+  const label = menu().find((m) => m.id === id)?.label || "หน้าใหม่";
+  const add = editing ? `<div class="actions addbar"><b>+ เพิ่มบล็อก:</b>${Object.entries(BLOCKS).map(([k, v]) => `<button class="btn small" data-act="badd" data-kind="${k}">${v.name}</button>`).join("")}</div>` : "";
+  return `<section><h1>${esc(label)}</h1>${add}<div class="list" id="pageBlocks">${pg.blocks.map(blockHtml).join("") || (editing ? "" : `<p class="muted">ยังไม่มีเนื้อหา</p>`)}</div></section>`;
+}
+const currentPage = () => {
+  const h = location.hash.slice(1);
+  return VIEWS[h] || (isPageId(h) && data.site.pages?.[h]) ? h : "home";
+};
+async function savePage(id, blocks, msg = "บันทึกแล้ว") {
+  const pages = { ...data.site.pages, [id]: { blocks } };
+  const ok = await run(() => store.saveSite({ ...data.site, pages }), msg);
+  await reload();
+  return ok;
+}
+function editBlock(kind, block) {
+  const id = currentPage(), blocks = data.site.pages[id].blocks;
+  const value = block || { id: crypto.randomUUID(), type: kind };
+  openForm((block ? "แก้ไข" : "เพิ่ม") + BLOCKS[kind].name, BLOCKS[kind].fields, value, (next) => {
+    const all = block ? blocks.map((b) => b.id === next.id ? next : b) : [...blocks, next];
+    return store.saveSite({ ...data.site, pages: { ...data.site.pages, [id]: { blocks: all } } });
+  });
+}
+
+/* ---------- จัดการเมนู ---------- */
+function menuForm() {
+  let items = menu().map((m) => ({ ...m }));
+  dlg.className = "";
+  dlg.innerHTML = `<form><h2>จัดการเมนู</h2><p class="muted">ลาก ⠿ เพื่อเรียง แก้ชื่อได้ในช่อง ติ๊กออกเพื่อซ่อน</p><div id="menuList"></div><button type="button" class="btn" id="addPage" style="margin-bottom:16px">+ สร้างหน้าใหม่</button><div class="actions"><button class="btn primary" type="submit">บันทึก</button><button type="button" class="btn" data-close>ยกเลิก</button></div></form>`;
+  const box = $("#menuList", dlg);
+  const read = () => items = [...box.children].map((r) => ({ id: r.dataset.mid, label: $("input[type=text]", r).value.trim(), on: $("input[type=checkbox]", r).checked }));
+  const draw = () => box.innerHTML = items.map((m) => `<div class="order" data-mid="${esc(m.id)}"><span class="handle" aria-hidden="true">⠿</span><input type="checkbox" aria-label="แสดงในเมนู" ${m.on ? "checked" : ""} ${m.id === "home" ? "disabled" : ""}><input type="text" aria-label="ชื่อเมนู" value="${esc(m.label)}" maxlength="40" required><button type="button" class="btn small" data-move="-1" aria-label="เลื่อนขึ้น">↑</button><button type="button" class="btn small" data-move="1" aria-label="เลื่อนลง">↓</button>${builtIn(m.id) ? "" : `<button type="button" class="btn small danger" data-remove aria-label="ลบหน้า">ลบ</button>`}</div>`).join("");
+  draw();
+  const sorter = window.Sortable ? new Sortable(box, { handle: ".handle", animation: 150 }) : null;
+  box.onclick = (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const i = [...box.children].indexOf(btn.closest(".order"));
+    read();
+    if (btn.dataset.move) {
+      const j = i + Number(btn.dataset.move);
+      if (j >= 0 && j < items.length) [items[i], items[j]] = [items[j], items[i]];
+    } else items.splice(i, 1);
+    draw();
+  };
+  $("#addPage", dlg).onclick = () => { read(); items.push({ id: "pg-" + crypto.randomUUID().slice(0, 8), label: "หน้าใหม่", on: true }); draw(); box.lastElementChild.querySelector("input[type=text]").select(); };
+  dlg.onclose = () => { sorter?.destroy(); dlg.onclose = null; };
+  $("[data-close]", dlg).onclick = () => dlg.close();
+  $("form", dlg).onsubmit = async (e) => {
+    e.preventDefault();
+    read();
+    const old = data.site.pages || {};
+    const pages = Object.fromEntries(items.filter((m) => !builtIn(m.id)).map((m) => [m.id, old[m.id] || { blocks: [] }]));
+    const gone = Object.keys(old).filter((id) => !pages[id]);
+    if (gone.length && !confirm(`ลบ ${gone.length} หน้า พร้อมเนื้อหาในหน้านั้น?`)) return;
+    if (!await run(() => store.saveSite({ ...data.site, menu: items, pages }), "บันทึกเมนูแล้ว")) return;
+    for (const b of gone.flatMap((id) => old[id].blocks)) if (b.image) await store.removeImage(b.image).catch(() => {});
+    dlg.close();
+    await reload();
+  };
+  dlg.showModal();
+}
+
+/* ---------- ลูกเล่น ---------- */
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let lastPage = "", stopFx = () => {};
+const fxOn = () => data.site.fx !== false && !calm.matches;
+
+// ลายวงจร: จุดเชื่อมกันด้วยเส้น และมีสัญญาณไฟวิ่งตามเส้น
+function circuit(canvas) {
+  const g = canvas.getContext("2d");
+  let w, h, paths = [], frame;
+  const size = () => {
+    w = canvas.width = canvas.offsetWidth; h = canvas.height = canvas.offsetHeight;
+    paths = Array.from({ length: Math.max(6, Math.round(w / 90)) }, (_, i) => {
+      const x = Math.random() * w, y = (i * 67) % h, dx = 60 + Math.random() * 120, dy = (Math.random() < .5 ? -1 : 1) * (20 + Math.random() * 50);
+      return { pts: [[x, y], [x + dx, y], [x + dx + Math.abs(dy), y + dy], [x + dx * 2, y + dy]], t: Math.random(), v: .002 + Math.random() * .003 };
+    });
+  };
+  const draw = () => {
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = g.fillStyle = getComputedStyle(canvas).color;
+    for (const p of paths) {
+      g.globalAlpha = .18; g.lineWidth = 1.5; g.beginPath();
+      p.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+      g.stroke();
+      for (const [x, y] of [p.pts[0], p.pts[3]]) { g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.stroke(); }
+      const seg = Math.min(2, Math.floor(p.t * 3)), k = p.t * 3 - seg, [a, b] = [p.pts[seg], p.pts[seg + 1]];
+      g.globalAlpha = .85; g.shadowBlur = 10; g.shadowColor = g.fillStyle;
+      g.beginPath(); g.arc(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, 2.5, 0, 7); g.fill();
+      g.shadowBlur = 0;
+      p.t = (p.t + p.v) % 1;
+    }
+    frame = requestAnimationFrame(draw);
+  };
+  size(); draw();
+  addEventListener("resize", size);
+  return () => { cancelAnimationFrame(frame); removeEventListener("resize", size); };
+}
+
+function effects(newPage) {
+  stopFx(); stopFx = () => {};
+  const canvas = $("#circuit");
+  if (canvas && fxOn()) stopFx = circuit(canvas);
+  if (!newPage || editing || !fxOn() || !window.IntersectionObserver) return;
+  const io = new IntersectionObserver((list) => list.forEach((en) => {
+    if (!en.isIntersecting) return;
+    io.unobserve(en.target);
+    en.target.classList.add("in");
+    const n = Number(en.target.dataset.count);
+    if (n) {
+      const num = $("b", en.target), start = performance.now();
+      const tick = (now) => { const k = Math.max(0, Math.min(1, (now - start) / 900)); num.textContent = Math.round(n * k); if (k < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }
+  }), { threshold: .12 });
+  app.querySelectorAll(".card,.reveal,.head").forEach((el) => { el.classList.add("anim"); io.observe(el); });
+}
+
+function stats() {
+  const skills = list("skills").flatMap((s) => tags(s.tags)).length;
+  return `<div class="stats">${[[list("certs").length, "เกียรติบัตร"], [list("projects").length, "ผลงาน"], [skills, "ทักษะ"]].map(([n, l]) => `<div class="stat reveal" data-count="${n}"><b>${n}</b><span>${l}</span></div>`).join("")}</div>`;
+}
+
 function render() {
-  const page = VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "home";
+  const page = currentPage();
+  const newPage = page !== lastPage;
+  lastPage = page;
   const s = data.site;
   if (/^#[0-9a-f]{6}$/i.test(s.color)) {
     const dark = document.documentElement.dataset.mode === "dark";
@@ -98,11 +254,12 @@ function render() {
   $("#brand").textContent = s.name;
   document.title = `${s.name} | ${s.title}`;
   $("#footText").textContent = `© ${s.name}`;
-  nav.innerHTML = PAGES.map(([id, label]) => `<a href="#${id}" class="${id === page ? "on" : ""}">${label}</a>`).join("");
-  app.innerHTML = VIEWS[page]();
+  nav.innerHTML = menu().filter((m) => m.on || m.id === "home").map((m) => `<a href="#${esc(m.id)}" class="${m.id === page ? "on" : ""}">${esc(m.label)}</a>`).join("");
+  app.innerHTML = VIEWS[page] ? VIEWS[page]() : customView(page);
   renderBar();
   app.querySelectorAll("[data-src]").forEach(async (el) => { try { el.src = await store.image(el.dataset.src); } catch {} });
   bindSort();
+  effects(newPage);
 }
 
 function renderBar() {
@@ -110,7 +267,7 @@ function renderBar() {
   bar.hidden = !editing;
   $("#loginBtn").textContent = editing ? "ออกจากโหมดแก้ไข" : "เข้าโหมดแก้ไข";
   const local = store.mode === "local";
-  bar.innerHTML = editing ? `<b>โหมดแก้ไข ${local ? "(ทดลอง: บันทึกในเครื่องนี้)" : "(บันทึกขึ้นฐานข้อมูลทันที)"}</b><button class="btn small" data-act="profile">โปรไฟล์</button><button class="btn small" data-act="style">รูปแบบเว็บ</button><button class="btn small" data-act="export">สำรองข้อมูล</button><button class="btn small" data-act="import">นำเข้า</button>${local ? `<button class="btn small danger" data-act="reset">ล้างแบบร่าง</button>` : ""}` : "";
+  bar.innerHTML = editing ? `<b>โหมดแก้ไข ${local ? "(ทดลอง: บันทึกในเครื่องนี้)" : "(บันทึกขึ้นฐานข้อมูลทันที)"}</b><button class="btn small" data-act="profile">โปรไฟล์</button><button class="btn small" data-act="menu">จัดการเมนู</button><button class="btn small" data-act="style">รูปแบบเว็บ</button><button class="btn small" data-act="export">สำรองข้อมูล</button><button class="btn small" data-act="import">นำเข้า</button>${local ? `<button class="btn small danger" data-act="reset">ล้างแบบร่าง</button>` : ""}` : "";
 }
 
 /* ---------- ลากวาง ---------- */
@@ -122,6 +279,14 @@ function bindSort() {
     handle: ".card .handle", animation: 150,
     onEnd: () => saveOrder([...el.children].map((c) => c.dataset.id))
   })));
+  const pageBox = $("#pageBlocks");
+  if (pageBox) sortables.push(new Sortable(pageBox, {
+    handle: ".handle", animation: 150,
+    onEnd: () => {
+      const id = currentPage(), all = data.site.pages[id].blocks;
+      savePage(id, [...pageBox.children].map((c) => all.find((b) => b.id === c.dataset.bid)), "บันทึกลำดับแล้ว");
+    }
+  }));
   const blocks = $("#blocks");
   if (blocks) sortables.push(new Sortable(blocks, {
     handle: ".block-handle", animation: 150,
@@ -220,13 +385,13 @@ function editItem(type, item) {
 function styleForm() {
   const s = data.site;
   dlg.className = "";
-  dlg.innerHTML = `<form><h2>รูปแบบเว็บ</h2><label>สีหลัก<input type="color" name="color" value="${esc(s.color)}"></label><div class="chips" style="margin-bottom:12px">${[["น้ำเงิน", "#1556b0"], ["น้ำเงินกรมท่า", "#1b2f6b"], ["ฟ้าเข้ม", "#0b6a99"]].map(([n, c]) => `<button type="button" class="chip" data-color="${c}">${n}</button>`).join("")}</div><label class="row"><input type="checkbox" name="flip" ${s.flip ? "checked" : ""}>ย้ายรูปโปรไฟล์ไปด้านซ้าย</label><p class="muted">ลำดับส่วนต่าง ๆ ของหน้าแรก ลากได้ที่หน้าแรกโดยตรง</p><div class="actions"><button class="btn primary">บันทึก</button><button type="button" class="btn" data-close>ยกเลิก</button></div></form>`;
+  dlg.innerHTML = `<form><h2>รูปแบบเว็บ</h2><label>สีหลัก<input type="color" name="color" value="${esc(s.color)}"></label><div class="chips" style="margin-bottom:12px">${[["น้ำเงิน", "#1556b0"], ["น้ำเงินกรมท่า", "#1b2f6b"], ["ฟ้าเข้ม", "#0b6a99"]].map(([n, c]) => `<button type="button" class="chip" data-color="${c}">${n}</button>`).join("")}</div><label class="row"><input type="checkbox" name="flip" ${s.flip ? "checked" : ""}>ย้ายรูปโปรไฟล์ไปด้านซ้าย</label><label class="row"><input type="checkbox" name="fx" ${s.fx === false ? "" : "checked"}>เปิดลูกเล่นภาพเคลื่อนไหว</label><p class="muted">ลำดับส่วนต่าง ๆ ของหน้าแรก ลากได้ที่หน้าแรกโดยตรง</p><div class="actions"><button class="btn primary">บันทึก</button><button type="button" class="btn" data-close>ยกเลิก</button></div></form>`;
   dlg.querySelectorAll("[data-color]").forEach((b) => b.onclick = () => $("[name=color]", dlg).value = b.dataset.color);
   $("[data-close]", dlg).onclick = () => dlg.close();
   $("form", dlg).onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    if (await run(() => store.saveSite({ ...data.site, color: f.color.value, flip: f.flip.checked }), "บันทึกแล้ว")) { dlg.close(); await reload(); }
+    if (await run(() => store.saveSite({ ...data.site, color: f.color.value, flip: f.flip.checked, fx: f.fx.checked }), "บันทึกแล้ว")) { dlg.close(); await reload(); }
   };
   dlg.showModal();
 }
@@ -235,7 +400,7 @@ function styleForm() {
 async function exportData() {
   await run(async () => {
     const images = {};
-    for (const id of [data.site.photo, ...data.items.map((i) => i.image)].filter(Boolean)) images[id] = await store.image(id);
+    for (const id of [data.site.photo, ...data.items.map((i) => i.image), ...pageImages(data.site)].filter(Boolean)) images[id] = await store.image(id);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...data, images }, null, 1)], { type: "application/json" }));
     a.download = "data.json";
@@ -250,6 +415,9 @@ function importData() {
     const next = JSON.parse(await input.files[0].text());
     const okId = (x) => typeof x === "string" && /^[\w-]{1,80}$/.test(x);
     if (!next.site || !Array.isArray(next.site.blocks) || !next.site.blocks.every((b) => TYPES[b.id]) || !Array.isArray(next.items) || !next.items.every((i) => okId(i.id) && TYPES[i.type]) || !Object.keys(next.images || {}).every(okId)) throw new Error("ไฟล์ไม่ใช่ข้อมูลของเว็บนี้");
+    const pagesOk = Object.entries(next.site.pages || {}).every(([id, p]) => isPageId(id) && Array.isArray(p.blocks) && p.blocks.every((b) => okId(b.id) && BLOCKS[b.type]));
+    const menuOk = (next.site.menu || []).every((m) => builtIn(m.id) || isPageId(m.id));
+    if (!pagesOk || !menuOk) throw new Error("ข้อมูลเมนูหรือหน้าในไฟล์ไม่ถูกต้อง");
     if (!confirm("แทนที่ข้อมูลทั้งหมดด้วยไฟล์นี้?")) return;
     await store.replaceAll(next);
     await reload();
@@ -272,6 +440,23 @@ document.addEventListener("click", async (e) => {
     await run(async () => { $("img", dlg).src = await store.image(el.dataset.img); dlg.showModal(); });
   }
   else if (!editing) return;
+  else if (act === "menu") menuForm();
+  else if (act === "badd") editBlock(el.dataset.kind);
+  else if (["bedit", "bdel", "bup", "bdown"].includes(act)) {
+    const pid = currentPage(), blocks = [...data.site.pages[pid].blocks];
+    const i = blocks.findIndex((b) => b.id === el.closest("[data-bid]").dataset.bid), b = blocks[i];
+    if (act === "bedit") editBlock(b.type, b);
+    else if (act === "bdel") {
+      if (!confirm("ลบบล็อกนี้?")) return;
+      blocks.splice(i, 1);
+      if (await savePage(pid, blocks, "ลบแล้ว") && b.image) await store.removeImage(b.image).catch(() => {});
+    } else {
+      const j = i + (act === "bup" ? -1 : 1);
+      if (j < 0 || j >= blocks.length) return;
+      [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
+      await savePage(pid, blocks, "บันทึกลำดับแล้ว");
+    }
+  }
   else if (act === "add") editItem(el.dataset.type);
   else if (act === "edit") editItem(item.type, item);
   else if (act === "del") {
@@ -321,6 +506,11 @@ $("#loginBtn").onclick = async () => {
   };
   dlg.showModal();
 };
+
+addEventListener("scroll", () => {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  $("#progress").style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+}, { passive: true });
 
 const themeBtn = $("#themeBtn");
 function setMode(mode) {
