@@ -158,6 +158,47 @@ figure .shot{height:auto;max-height:520px;width:100%;object-fit:contain}
 .board .spin{stroke:#16a34a;stroke-dasharray:20 14;animation:dash .5s linear infinite}
 @keyframes dash{to{stroke-dashoffset:-34}}
 
+/* ---------- คำนวณโหลด ---------- */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.settings,.fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0 12px}
+.fields .wide{grid-column:span 2}
+.calc label{font-size:.9rem}
+.calc select{width:100%}
+.calc .actions{margin-bottom:12px;align-items:center}
+.calc .actions select{width:auto;max-width:100%}
+.warnbox{border:1px solid #d97706;border-radius:12px;padding:10px 14px;background:color-mix(in srgb,#f59e0b 12%,transparent)}
+.result{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;margin:6px 0}
+.result div{background:var(--soft);border-radius:10px;padding:8px 12px}
+.result small{display:block;color:var(--muted)}
+.result b{font:700 1.25rem ui-monospace,Consolas,monospace;color:var(--accent)}
+.err{color:var(--danger);font-weight:700}
+.phase{display:grid;grid-template-columns:32px 1fr 70px;gap:10px;align-items:center;font-family:ui-monospace,Consolas,monospace}
+.phase meter{width:100%;height:16px}
+.printonly{display:none}
+
+/* ---------- สไตล์ไฮเทค ---------- */
+body.hitech{background:
+  linear-gradient(color-mix(in srgb,var(--accent) 9%,transparent) 1px,transparent 1px) 0 0/44px 44px,
+  linear-gradient(90deg,color-mix(in srgb,var(--accent) 9%,transparent) 1px,transparent 1px) 0 0/44px 44px,
+  radial-gradient(900px 600px at 85% 0,color-mix(in srgb,#22d3ee 18%,transparent),transparent),var(--bg);background-attachment:fixed}
+:root[data-mode=dark] body.hitech{--bg:#050b16;--card:#0b1526;--line:#1d3557;--soft:#12233f}
+.hitech .top{border-bottom:1px solid #22d3ee55;box-shadow:0 0 24px #22d3ee22}
+.hitech .brand{font-family:ui-monospace,Consolas,monospace;letter-spacing:.03em}
+.hitech .brand::before{content:"⚡ ";color:#22d3ee}
+.hitech .card,.hitech .panel,.hitech .stat{position:relative;border-radius:10px;background-color:color-mix(in srgb,var(--card) 92%,transparent)}
+.hitech .card,.hitech .stat{background-image:radial-gradient(240px circle at var(--mx,-300px) var(--my,-300px),color-mix(in srgb,#22d3ee 18%,transparent),transparent)}
+.hitech .card::before,.hitech .panel::before,.hitech .stat::before,.hitech .card::after,.hitech .panel::after,.hitech .stat::after{content:"";position:absolute;width:14px;height:14px;border:2px solid #22d3ee;pointer-events:none}
+.hitech .card::before,.hitech .panel::before,.hitech .stat::before{top:-1px;left:-1px;border-width:2px 0 0 2px;border-radius:10px 0 0 0}
+.hitech .card::after,.hitech .panel::after,.hitech .stat::after{bottom:-1px;right:-1px;border-width:0 2px 2px 0;border-radius:0 0 10px 0}
+.hitech .btn{border-radius:8px}
+.hitech .btn.primary{box-shadow:0 0 18px color-mix(in srgb,var(--accent) 60%,transparent)}
+.hitech .herobox{border-color:#22d3ee55;box-shadow:0 0 40px #22d3ee22,inset 0 0 60px #22d3ee11}
+.hitech .herobox::after{content:"";position:absolute;left:0;right:0;top:0;height:80px;background:linear-gradient(transparent,#22d3ee1f,transparent);animation:scan 6s linear infinite;pointer-events:none}
+@keyframes scan{from{translate:0 -100px}to{translate:0 700px}}
+.hitech h1,.hitech section h2{letter-spacing:.01em}
+.hitech section h2::before{content:"// ";font-family:ui-monospace,Consolas,monospace;color:#22d3ee}
+.hitech .stat b{font-family:ui-monospace,Consolas,monospace;text-shadow:0 0 16px color-mix(in srgb,var(--accent) 70%,transparent)}
+
 @media (max-width:760px){
   #menuBtn{display:inline-flex}
   .brand{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1rem}
@@ -167,6 +208,12 @@ figure .shot{height:auto;max-height:520px;width:100%;object-fit:contain}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{
+  body.hitech{background:#fff}
+  .hitech section h2::before,.hitech .panel::before,.hitech .panel::after{content:none}
+  .printonly{display:block}
+  .calc .settings,.calc .fields{grid-template-columns:repeat(4,1fr)}
+  .calc input,.calc select{border:0;padding:0;min-height:0;appearance:none;background:none}
+  .panel{break-inside:avoid}
   #progress,#circuit,.stats{display:none!important}
   .anim{opacity:1!important;translate:none!important}
   body{background:#fff}

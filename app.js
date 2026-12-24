@@ -1,6 +1,7 @@
 import { createStore } from "./store.js";
 import { labHtml, startLab, typing } from "./lab.js?v=3";
 import { mountCircuit } from "./circuit.js?v=4";
+import { mountLoad } from "./loadcalc.js?v=5";
 
 const ROLES = "วิศวกรไฟฟ้ากำลัง, งานซ่อมบำรุงเชิงป้องกัน, เขียนโปรแกรม PLC ควบคุมอัตโนมัติ, ระบบ IT และ IoT";
 
@@ -13,7 +14,7 @@ const tags = (s) => String(s || "").split(",").map((t) => t.trim()).filter(Boole
 
 let store, data, editing = false, user = null, filter = "ทั้งหมด", sortables = [];
 
-const PAGES = [["home", "หน้าแรก"], ["resume", "Resume"], ["timeline", "ไทม์ไลน์ทักษะ"], ["certs", "เกียรติบัตร"], ["portfolio", "ผลงานและกิจกรรม"], ["circuit", "ออกแบบวงจร"], ["contact", "ติดต่อ"]];
+const PAGES = [["home", "หน้าแรก"], ["resume", "Resume"], ["timeline", "ไทม์ไลน์ทักษะ"], ["certs", "เกียรติบัตร"], ["portfolio", "ผลงานและกิจกรรม"], ["circuit", "ออกแบบวงจร"], ["load", "คำนวณโหลด"], ["contact", "ติดต่อ"]];
 const TYPES = {
   timeline: { name: "ไทม์ไลน์การพัฒนาทักษะ", fields: [["year", "ปี"], ["title", "ทักษะ / หัวข้อ"], ["desc", "รายละเอียด", "textarea"]] },
   experience: { name: "ประสบการณ์", fields: [["title", "ตำแหน่ง"], ["org", "หน่วยงาน"], ["period", "ช่วงเวลา"], ["desc", "หน้าที่และผลงาน", "textarea"]] },
@@ -104,6 +105,7 @@ const VIEWS = {
     return `<section><div class="head"><div><h1>${esc(s.name)}</h1><h2>${esc(s.title)}</h2></div><button class="btn primary no-print" data-act="print">บันทึกเป็น PDF / พิมพ์</button></div><div class="chips">${contactLinks().map((c) => `<span class="chip">${c}</span>`).join("")}</div><p>${nl(s.summary)}</p></section>${section("experience")}${section("education")}${section("skills")}<section><h2>การอบรมและเกียรติบัตร</h2><ul>${list("certs").map((c) => `<li>${esc(c.title)} — ${esc(c.org)} (${esc(c.year)})</li>`).join("")}</ul></section>`;
   },
   circuit: () => `<div id="cad"></div>`,
+  load: () => `<div id="loadcalc"></div>`,
   timeline: () => section("timeline"),
   certs: () => section("certs", { filtered: true }),
   portfolio: () => section("projects") + section("activities") || `<p class="wrap">ยังไม่มีผลงาน</p>`,
@@ -241,8 +243,10 @@ function effects(newPage) {
   const lab = $(".lab"), term = $("#term");
   if (lab) stops.push(startLab(lab, fxOn()));
   if (term) stops.push(typing(term, tags(data.site.roles ?? ROLES), fxOn()));
+  const calc = $("#loadcalc");
+  if (calc) mountLoad(calc, toast);
   stopFx = () => stops.forEach((f) => f());
-  if (!newPage || editing || cad || !fxOn() || !window.IntersectionObserver) return;
+  if (!newPage || editing || cad || calc || !fxOn() || !window.IntersectionObserver) return;
   const io = new IntersectionObserver((list) => list.forEach((en) => {
     if (!en.isIntersecting) return;
     io.unobserve(en.target);
@@ -272,6 +276,7 @@ function render() {
     document.documentElement.style.setProperty("--accent", dark ? `color-mix(in srgb, ${s.color} 40%, white)` : s.color);
     document.documentElement.style.setProperty("--on-accent", dark ? "#08152b" : "#fff");
   }
+  document.body.classList.toggle("hitech", s.style !== "clean");
   $("#brand").textContent = s.name;
   document.title = `${s.name} | ${s.title}`;
   $("#footText").textContent = `© ${s.name}`;
@@ -406,13 +411,13 @@ function editItem(type, item) {
 function styleForm() {
   const s = data.site;
   dlg.className = "";
-  dlg.innerHTML = `<form><h2>รูปแบบเว็บ</h2><label>สีหลัก<input type="color" name="color" value="${esc(s.color)}"></label><div class="chips" style="margin-bottom:12px">${[["น้ำเงิน", "#1556b0"], ["น้ำเงินกรมท่า", "#1b2f6b"], ["ฟ้าเข้ม", "#0b6a99"]].map(([n, c]) => `<button type="button" class="chip" data-color="${c}">${n}</button>`).join("")}</div><label class="row"><input type="checkbox" name="flip" ${s.flip ? "checked" : ""}>ย้ายรูปโปรไฟล์ไปด้านซ้าย</label><label class="row"><input type="checkbox" name="fx" ${s.fx === false ? "" : "checked"}>เปิดลูกเล่นภาพเคลื่อนไหว</label><p class="muted">ลำดับส่วนต่าง ๆ ของหน้าแรก ลากได้ที่หน้าแรกโดยตรง</p><div class="actions"><button class="btn primary">บันทึก</button><button type="button" class="btn" data-close>ยกเลิก</button></div></form>`;
+  dlg.innerHTML = `<form><h2>รูปแบบเว็บ</h2><label>สีหลัก<input type="color" name="color" value="${esc(s.color)}"></label><div class="chips" style="margin-bottom:12px">${[["น้ำเงิน", "#1556b0"], ["น้ำเงินกรมท่า", "#1b2f6b"], ["ฟ้าเข้ม", "#0b6a99"]].map(([n, c]) => `<button type="button" class="chip" data-color="${c}">${n}</button>`).join("")}</div><label>สไตล์เว็บ<select name="style"><option value="hitech">ไฮเทค</option><option value="clean" ${s.style === "clean" ? "selected" : ""}>เรียบ</option></select></label><label class="row"><input type="checkbox" name="flip" ${s.flip ? "checked" : ""}>ย้ายรูปโปรไฟล์ไปด้านซ้าย</label><label class="row"><input type="checkbox" name="fx" ${s.fx === false ? "" : "checked"}>เปิดลูกเล่นภาพเคลื่อนไหว</label><p class="muted">ลำดับส่วนต่าง ๆ ของหน้าแรก ลากได้ที่หน้าแรกโดยตรง</p><div class="actions"><button class="btn primary">บันทึก</button><button type="button" class="btn" data-close>ยกเลิก</button></div></form>`;
   dlg.querySelectorAll("[data-color]").forEach((b) => b.onclick = () => $("[name=color]", dlg).value = b.dataset.color);
   $("[data-close]", dlg).onclick = () => dlg.close();
   $("form", dlg).onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
-    if (await run(() => store.saveSite({ ...data.site, color: f.color.value, flip: f.flip.checked, fx: f.fx.checked }), "บันทึกแล้ว")) { dlg.close(); await reload(); }
+    if (await run(() => store.saveSite({ ...data.site, color: f.color.value, flip: f.flip.checked, fx: f.fx.checked, style: f.elements.style.value }), "บันทึกแล้ว")) { dlg.close(); await reload(); }
   };
   dlg.showModal();
 }
@@ -533,6 +538,14 @@ addEventListener("scroll", () => {
   $("#progress").style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
 }, { passive: true });
 
+addEventListener("pointermove", (e) => {
+  const card = e.target.closest?.(".card,.stat");
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  card.style.setProperty("--mx", e.clientX - box.left + "px");
+  card.style.setProperty("--my", e.clientY - box.top + "px");
+}, { passive: true });
+
 const themeBtn = $("#themeBtn");
 function setMode(mode) {
   document.documentElement.dataset.mode = mode;
@@ -541,7 +554,7 @@ function setMode(mode) {
 }
 let saved = null;
 try { saved = localStorage.getItem("mode"); } catch {}
-setMode(saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+setMode(saved || "dark");
 themeBtn.onclick = () => {
   const mode = document.documentElement.dataset.mode === "dark" ? "light" : "dark";
   try { localStorage.setItem("mode", mode); } catch {}
