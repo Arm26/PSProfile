@@ -1,5 +1,6 @@
 import { createStore } from "./store.js";
 import { labHtml, startLab, typing } from "./lab.js?v=3";
+import { mountCircuit } from "./circuit.js?v=4";
 
 const ROLES = "วิศวกรไฟฟ้ากำลัง, งานซ่อมบำรุงเชิงป้องกัน, เขียนโปรแกรม PLC ควบคุมอัตโนมัติ, ระบบ IT และ IoT";
 
@@ -12,7 +13,7 @@ const tags = (s) => String(s || "").split(",").map((t) => t.trim()).filter(Boole
 
 let store, data, editing = false, user = null, filter = "ทั้งหมด", sortables = [];
 
-const PAGES = [["home", "หน้าแรก"], ["resume", "Resume"], ["timeline", "ไทม์ไลน์ทักษะ"], ["certs", "เกียรติบัตร"], ["portfolio", "ผลงานและกิจกรรม"], ["contact", "ติดต่อ"]];
+const PAGES = [["home", "หน้าแรก"], ["resume", "Resume"], ["timeline", "ไทม์ไลน์ทักษะ"], ["certs", "เกียรติบัตร"], ["portfolio", "ผลงานและกิจกรรม"], ["circuit", "ออกแบบวงจร"], ["contact", "ติดต่อ"]];
 const TYPES = {
   timeline: { name: "ไทม์ไลน์การพัฒนาทักษะ", fields: [["year", "ปี"], ["title", "ทักษะ / หัวข้อ"], ["desc", "รายละเอียด", "textarea"]] },
   experience: { name: "ประสบการณ์", fields: [["title", "ตำแหน่ง"], ["org", "หน่วยงาน"], ["period", "ช่วงเวลา"], ["desc", "หน้าที่และผลงาน", "textarea"]] },
@@ -102,6 +103,7 @@ const VIEWS = {
     const s = data.site;
     return `<section><div class="head"><div><h1>${esc(s.name)}</h1><h2>${esc(s.title)}</h2></div><button class="btn primary no-print" data-act="print">บันทึกเป็น PDF / พิมพ์</button></div><div class="chips">${contactLinks().map((c) => `<span class="chip">${c}</span>`).join("")}</div><p>${nl(s.summary)}</p></section>${section("experience")}${section("education")}${section("skills")}<section><h2>การอบรมและเกียรติบัตร</h2><ul>${list("certs").map((c) => `<li>${esc(c.title)} — ${esc(c.org)} (${esc(c.year)})</li>`).join("")}</ul></section>`;
   },
+  circuit: () => `<div id="cad"></div>`,
   timeline: () => section("timeline"),
   certs: () => section("certs", { filtered: true }),
   portfolio: () => section("projects") + section("activities") || `<p class="wrap">ยังไม่มีผลงาน</p>`,
@@ -226,12 +228,21 @@ function effects(newPage) {
   stopFx(); stopFx = () => {};
   const canvas = $("#circuit");
   const stops = [];
+  const cad = $("#cad");
+  if (cad) stops.push(mountCircuit(cad, {
+    editing, toast, published: list("circuits"),
+    publish: async (title, json) => {
+      const item = { id: crypto.randomUUID(), type: "circuits", order: Math.max(0, ...list("circuits").map((i) => i.order)) + 1, title, data: json };
+      if (await run(() => store.saveItems([item]), "เผยแพร่แล้ว")) await reload();
+    },
+    unpublish: async (id) => { if (await run(() => store.removeItem(id), "ลบแล้ว")) await reload(); }
+  }));
   if (canvas && fxOn()) stops.push(circuit(canvas));
   const lab = $(".lab"), term = $("#term");
   if (lab) stops.push(startLab(lab, fxOn()));
   if (term) stops.push(typing(term, tags(data.site.roles ?? ROLES), fxOn()));
   stopFx = () => stops.forEach((f) => f());
-  if (!newPage || editing || !fxOn() || !window.IntersectionObserver) return;
+  if (!newPage || editing || cad || !fxOn() || !window.IntersectionObserver) return;
   const io = new IntersectionObserver((list) => list.forEach((en) => {
     if (!en.isIntersecting) return;
     io.unobserve(en.target);
@@ -424,7 +435,7 @@ function importData() {
   input.onchange = () => run(async () => {
     const next = JSON.parse(await input.files[0].text());
     const okId = (x) => typeof x === "string" && /^[\w-]{1,80}$/.test(x);
-    if (!next.site || !Array.isArray(next.site.blocks) || !next.site.blocks.every((b) => TYPES[b.id] || b.id === "lab") || !Array.isArray(next.items) || !next.items.every((i) => okId(i.id) && TYPES[i.type]) || !Object.keys(next.images || {}).every(okId)) throw new Error("ไฟล์ไม่ใช่ข้อมูลของเว็บนี้");
+    if (!next.site || !Array.isArray(next.site.blocks) || !next.site.blocks.every((b) => TYPES[b.id] || b.id === "lab") || !Array.isArray(next.items) || !next.items.every((i) => okId(i.id) && (TYPES[i.type] || i.type === "circuits")) || !Object.keys(next.images || {}).every(okId)) throw new Error("ไฟล์ไม่ใช่ข้อมูลของเว็บนี้");
     const pagesOk = Object.entries(next.site.pages || {}).every(([id, p]) => isPageId(id) && Array.isArray(p.blocks) && p.blocks.every((b) => okId(b.id) && BLOCKS[b.type]));
     const menuOk = (next.site.menu || []).every((m) => builtIn(m.id) || isPageId(m.id));
     if (!pagesOk || !menuOk) throw new Error("ข้อมูลเมนูหรือหน้าในไฟล์ไม่ถูกต้อง");

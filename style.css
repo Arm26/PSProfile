@@ -125,6 +125,39 @@ figure .shot{height:auto;max-height:520px;width:100%;object-fit:contain}
 #scope{width:100%;height:130px;display:block}
 .log ul{margin:8px 0 0;padding-left:18px;min-height:6.6em;font-size:.95rem}
 
+/* ---------- ออกแบบวงจร ---------- */
+.cad select{width:auto;max-width:100%}
+.cad .actions{align-items:center;margin-bottom:10px}
+.filebtn{margin:0;position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.palette{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.cstatus{font-weight:700;color:var(--accent)}
+.cstatus.bad{color:var(--danger)}
+.inspect{display:flex;flex-wrap:wrap;gap:12px;align-items:center;min-height:52px}
+.inspect label{margin:0}
+.inspect input,.inspect select{width:130px}
+.boardwrap{overflow:auto;max-height:80vh;border:1px solid var(--line);border-radius:16px;background:var(--card);margin-bottom:24px}
+.board{display:block;min-width:640px;user-select:none;-webkit-user-select:none}
+.board path,.board circle,.board rect{fill:none;stroke:var(--ink);stroke-width:2.5}
+.board text{font:700 13px ui-monospace,Consolas,monospace;text-anchor:middle;fill:var(--ink)}
+.board .dot{fill:var(--line);stroke:none}
+.board>rect{stroke:none;fill:url(#dots)}
+.board .box{stroke:transparent;fill:transparent;rx:8px}
+.board .part{cursor:grab;outline:none}
+.board.sim .part{cursor:pointer}
+.board .part.sel .box,.board .part:focus-visible .box{stroke:var(--accent);stroke-dasharray:5 4}
+.board .pin{fill:var(--card);stroke:var(--accent);cursor:crosshair}
+.board .pin.sel{fill:var(--accent)}
+.board .hit{stroke:transparent;stroke-width:16}
+.board .wire.sel path:not(.hit){stroke:var(--accent);stroke-width:5}
+.board .wire.hot path:not(.hit),.board .hotline{stroke:#16a34a;stroke-width:4}
+.board .on.t-lamp circle:not(.pin){fill:#fde047;filter:drop-shadow(0 0 12px #facc15)}
+.board .on.t-lamp path{stroke:#713f12}
+.board .on.t-coil rect:not(.box),.board .on.t-motor circle:not(.pin):not(.spin),.board .on.t-buzzer path{stroke:#16a34a;stroke-width:4}
+.board .warn{fill:var(--danger)}
+.board .spin{stroke:#16a34a;stroke-dasharray:20 14;animation:dash .5s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-34}}
+
 @media (max-width:760px){
   #menuBtn{display:inline-flex}
   .brand{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1rem}
