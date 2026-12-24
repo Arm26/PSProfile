@@ -1,0 +1,66 @@
+/* องค์ประกอบใหม่ */
+details.more{margin-bottom:12px}
+details summary{cursor:pointer;font-weight:700;min-height:40px;padding:6px 0}
+.login{max-width:420px;margin:48px auto}
+.hrtop{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.hrtop>div{flex:1 1 320px}
+.qr{width:150px;margin:0;text-align:center;font-size:.85rem}
+#qr{background:#fff;border-radius:8px}
+#qr svg{display:block;width:100%;height:auto}
+.hrgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px}
+.hr ul{padding-left:18px}
+.story{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px;margin-top:20px}
+.step{display:inline-flex;width:34px;height:34px;border-radius:50%;align-items:center;justify-content:center;background:var(--accent);color:var(--on-accent);font-weight:700;margin-bottom:8px}
+
+/* พิมพ์เขียววิศวกรรม */
+body.theme-blueprint{background:
+  linear-gradient(color-mix(in srgb,var(--line) 70%,transparent) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,color-mix(in srgb,var(--line) 70%,transparent) 1px,transparent 1px) 0 0/24px 24px,var(--bg)}
+:root[data-mode=dark] body.theme-blueprint{--bg:#0d3567;--card:#0f3d75;--line:#4478b8;--soft:#16498a;--muted:#cfe0f5;--accent:#fff!important;--on-accent:#0d3567!important}
+.theme-blueprint .card,.theme-blueprint .stat,.theme-blueprint .panel,.theme-blueprint .herobox{border-radius:0;border:1px solid var(--accent);outline:1px dashed var(--line);outline-offset:4px}
+.theme-blueprint .btn,.theme-blueprint nav a,.theme-blueprint .chip{border-radius:0}
+.theme-blueprint h1,.theme-blueprint h2,.theme-blueprint .brand{font-family:ui-monospace,Consolas,"IBM Plex Sans Thai",monospace}
+
+/* มินิมอลองค์กร */
+body.theme-minimal{background:var(--bg)}
+.theme-minimal .herobox{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.theme-minimal .card,.theme-minimal .stat{border-radius:8px;box-shadow:none}
+.theme-minimal .grid .card:not(:has(.tools)):hover{transform:none;box-shadow:none}
+.theme-minimal .btn,.theme-minimal nav a{border-radius:6px}
+.theme-minimal .btn:hover{transform:none;box-shadow:none}
+.theme-minimal .hero h1{background:none;color:var(--ink)}
+.theme-minimal .photo{box-shadow:none;border-radius:12px}
+.theme-minimal section h2::after{display:none}
+
+@media print{
+  body[class]{background:#fff!important}
+  :root[data-mode=dark] body[class]{--bg:#fff;--card:#fff;--ink:#000;--muted:#333;--line:#bbb;--soft:#eee;--accent:#0d3f85!important}
+  .hr h1{font-size:20pt}.hr h2{font-size:13pt}.hr h3{font-size:11pt;margin-top:6px}
+  .hr h2::before,.hr h2::after{display:none}
+  .hrtop{flex-wrap:nowrap}.qr{width:110px}
+  .hrgrid{grid-template-columns:1fr 1fr}
+}
+
+/* เครื่องมือ: ใช้งานง่ายขึ้น */
+.steps{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style-position:inside;margin:0 0 14px}
+.steps li{flex:1 1 220px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--muted);background:var(--card)}
+.steps li.on{border-color:var(--accent);color:var(--ink)}
+.btn.big{font-size:1.1rem;padding:12px 24px}
+.row.inline{margin:0;width:auto}
+.files{flex:1 1 100%}
+.palette{gap:10px}
+.palette fieldset{border:1px solid var(--line);border-radius:12px;display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px 8px;margin:0;min-width:0}
+.palette legend{font-size:.8rem;color:var(--muted)}
+.tile{display:flex;flex-direction:column;align-items:center;gap:2px;width:92px;min-height:68px;padding:6px 4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:.75rem;line-height:1.2;cursor:pointer}
+.tile:hover{border-color:var(--accent)}
+.tile svg{width:64px;height:30px;fill:none;stroke:currentColor;stroke-width:3.5}
+.tile svg text{fill:currentColor;stroke:none;text-anchor:middle;font:700 16px sans-serif}
+.board .pinhit{fill:transparent;stroke:none;cursor:crosshair}
+.board .rubber{fill:none;stroke:var(--accent);stroke-width:3;stroke-dasharray:7 5;pointer-events:none}
+.tablewrap{overflow-x:auto}
+.tablewrap table{width:100%;border-collapse:collapse;font-size:.95rem}
+.tablewrap th,.tablewrap td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;white-space:nowrap}
+.circuit details{margin:4px 0 8px}
+
+/* หัวเว็บ: ปุ่มภาษาและโหมดอยู่แถวเดียวกับเมนูเสมอ */
+@media (min-width:761px){.top{flex-wrap:nowrap}.top nav{flex:1 1 0;min-width:0;justify-content:flex-end}.top .brand{flex:0 1 auto;white-space:nowrap}}
