@@ -1,4 +1,7 @@
 import { createStore } from "./store.js";
+import { labHtml, startLab, typing } from "./lab.js?v=3";
+
+const ROLES = "วิศวกรไฟฟ้ากำลัง, งานซ่อมบำรุงเชิงป้องกัน, เขียนโปรแกรม PLC ควบคุมอัตโนมัติ, ระบบ IT และ IoT";
 
 const $ = (s, el = document) => el.querySelector(s);
 const app = $("#app"), dlg = $("#dlg"), nav = $("#nav");
@@ -34,8 +37,10 @@ function menu() {
   const missing = PAGES.filter(([id]) => !saved.some((m) => m.id === id)).map(([id, label]) => ({ id, label, on: true }));
   return [...saved, ...missing];
 }
+// ส่วนของหน้าแรก: เติมแผงควบคุมให้ข้อมูลเดิมที่ยังไม่มี
+const homeBlocks = () => data.site.blocks.some((b) => b.id === "lab") ? data.site.blocks : [{ id: "lab", on: true }, ...data.site.blocks];
 const pageImages = (site) => Object.values(site.pages || {}).flatMap((p) => p.blocks.map((b) => b.image)).filter(Boolean);
-const SITE_FIELDS = [["name", "ชื่อ-นามสกุล"], ["title", "ตำแหน่งที่สมัคร"], ["status", "สถานะ"], ["intro", "คำแนะนำตัวสั้น", "textarea"], ["summary", "สรุปตัวเอง (หน้า Resume)", "textarea"], ["email", "อีเมล"], ["phone", "โทรศัพท์"], ["location", "จังหวัด"], ["github", "ลิงก์ GitHub (https://)"], ["linkedin", "ลิงก์ LinkedIn (https://)"], ["photo", "รูปโปรไฟล์", "image"]];
+const SITE_FIELDS = [["name", "ชื่อ-นามสกุล"], ["title", "ตำแหน่งที่สมัคร"], ["roles", "ความถนัด (ข้อความวิ่ง คั่นด้วยจุลภาค ,)"], ["status", "สถานะ"], ["intro", "คำแนะนำตัวสั้น", "textarea"], ["summary", "สรุปตัวเอง (หน้า Resume)", "textarea"], ["email", "อีเมล"], ["phone", "โทรศัพท์"], ["location", "จังหวัด"], ["github", "ลิงก์ GitHub (https://)"], ["linkedin", "ลิงก์ LinkedIn (https://)"], ["photo", "รูปโปรไฟล์", "image"]];
 
 const list = (type) => data.items.filter((i) => i.type === type).sort((a, b) => a.order - b.order);
 const toast = (msg) => { const t = $("#toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 3500); };
@@ -86,9 +91,9 @@ function contactLinks() {
 const VIEWS = {
   home() {
     const s = data.site;
-    const hero = `<div class="herobox"><canvas id="circuit" aria-hidden="true"></canvas><div class="hero ${s.flip ? "flip" : ""}"><div class="text"><div class="year">${esc(s.status)}</div><h1>${esc(s.name)}</h1><h2>${esc(s.title)}</h2><p class="muted">${nl(s.intro)}</p><div class="actions"><a class="btn primary" href="#resume">ดู Resume</a><a class="btn" href="#contact">ติดต่อ</a></div></div><div class="pic">${img(s.photo, "รูปโปรไฟล์ " + s.name, "photo")}</div></div></div>` + stats();
-    const blocks = s.blocks.filter((b) => b.on || editing).map((b) => {
-      const html = section(b.id, { limit: 3, more: b.id === "projects" || b.id === "activities" ? "portfolio" : b.id });
+    const hero = `<div class="herobox"><canvas id="circuit" aria-hidden="true"></canvas><div class="hero ${s.flip ? "flip" : ""}"><div class="text"><div class="year">${esc(s.status)}</div><h1>${esc(s.name)}</h1><h2>${esc(s.title)}</h2>${tags(s.roles ?? ROLES).length ? `<div class="term" aria-label="${esc(s.roles ?? ROLES)}"><span aria-hidden="true">&gt; </span><span id="term" aria-hidden="true"></span><i aria-hidden="true"></i></div>` : ""}<p class="muted">${nl(s.intro)}</p><div class="actions"><a class="btn primary" href="#resume">ดู Resume</a><a class="btn" href="#contact">ติดต่อ</a></div></div><div class="pic">${img(s.photo, "รูปโปรไฟล์ " + s.name, "photo")}</div></div></div>` + stats();
+    const blocks = homeBlocks().filter((b) => b.on || editing).map((b) => {
+      const html = b.id === "lab" ? labHtml() : section(b.id, { limit: 3, more: b.id === "projects" || b.id === "activities" ? "portfolio" : b.id });
       return editing ? `<div class="block editing ${b.on ? "" : "off"}" data-block="${b.id}"><button class="btn small block-handle handle">⠿ ลากย้ายทั้งส่วน</button> <button class="btn small" data-act="toggle" data-block="${b.id}">${b.on ? "ซ่อนส่วนนี้" : "แสดงส่วนนี้"}</button>${html}</div>` : html;
     }).join("");
     return hero + `<div id="blocks">${blocks}</div>`;
@@ -220,7 +225,12 @@ function circuit(canvas) {
 function effects(newPage) {
   stopFx(); stopFx = () => {};
   const canvas = $("#circuit");
-  if (canvas && fxOn()) stopFx = circuit(canvas);
+  const stops = [];
+  if (canvas && fxOn()) stops.push(circuit(canvas));
+  const lab = $(".lab"), term = $("#term");
+  if (lab) stops.push(startLab(lab, fxOn()));
+  if (term) stops.push(typing(term, tags(data.site.roles ?? ROLES), fxOn()));
+  stopFx = () => stops.forEach((f) => f());
   if (!newPage || editing || !fxOn() || !window.IntersectionObserver) return;
   const io = new IntersectionObserver((list) => list.forEach((en) => {
     if (!en.isIntersecting) return;
@@ -292,7 +302,7 @@ function bindSort() {
     handle: ".block-handle", animation: 150,
     onEnd: async () => {
       const ids = [...blocks.children].map((c) => c.dataset.block);
-      const site = { ...data.site, blocks: ids.map((id) => data.site.blocks.find((b) => b.id === id)) };
+      const site = { ...data.site, blocks: ids.map((id) => homeBlocks().find((b) => b.id === id)) };
       await run(() => store.saveSite(site), "บันทึกลำดับแล้ว");
       await reload();
     }
@@ -414,7 +424,7 @@ function importData() {
   input.onchange = () => run(async () => {
     const next = JSON.parse(await input.files[0].text());
     const okId = (x) => typeof x === "string" && /^[\w-]{1,80}$/.test(x);
-    if (!next.site || !Array.isArray(next.site.blocks) || !next.site.blocks.every((b) => TYPES[b.id]) || !Array.isArray(next.items) || !next.items.every((i) => okId(i.id) && TYPES[i.type]) || !Object.keys(next.images || {}).every(okId)) throw new Error("ไฟล์ไม่ใช่ข้อมูลของเว็บนี้");
+    if (!next.site || !Array.isArray(next.site.blocks) || !next.site.blocks.every((b) => TYPES[b.id] || b.id === "lab") || !Array.isArray(next.items) || !next.items.every((i) => okId(i.id) && TYPES[i.type]) || !Object.keys(next.images || {}).every(okId)) throw new Error("ไฟล์ไม่ใช่ข้อมูลของเว็บนี้");
     const pagesOk = Object.entries(next.site.pages || {}).every(([id, p]) => isPageId(id) && Array.isArray(p.blocks) && p.blocks.every((b) => okId(b.id) && BLOCKS[b.type]));
     const menuOk = (next.site.menu || []).every((m) => builtIn(m.id) || isPageId(m.id));
     if (!pagesOk || !menuOk) throw new Error("ข้อมูลเมนูหรือหน้าในไฟล์ไม่ถูกต้อง");
@@ -471,10 +481,10 @@ document.addEventListener("click", async (e) => {
     if (b >= 0 && b < ids.length) { [ids[a], ids[b]] = [ids[b], ids[a]]; await saveOrder(ids); }
   }
   else if (act === "toggle") {
-    const blocks = data.site.blocks.map((b) => b.id === el.dataset.block ? { ...b, on: !b.on } : b);
+    const blocks = homeBlocks().map((b) => b.id === el.dataset.block ? { ...b, on: !b.on } : b);
     await run(() => store.saveSite({ ...data.site, blocks })); await reload();
   }
-  else if (act === "profile") openForm("โปรไฟล์", SITE_FIELDS, data.site, (next) => store.saveSite(next));
+  else if (act === "profile") openForm("โปรไฟล์", SITE_FIELDS, { roles: ROLES, ...data.site }, (next) => store.saveSite(next));
   else if (act === "style") styleForm();
   else if (act === "export") exportData();
   else if (act === "import") importData();
