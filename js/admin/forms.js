@@ -1,11 +1,34 @@
 // ฟอร์มเพิ่ม/แก้ไขข้อมูล และรูปแบบเว็บ
-import { $, esc, run } from "../shared/util.js";
+import { $, esc, run, toast } from "../shared/util.js";
 import { TRANSLATABLE } from "../shared/i18n.js";
 import { THEMES, themeOf } from "../shared/model.js";
 
+const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38";
+const isPdf = (f) => f?.type === "application/pdf" || /\.pdf$/i.test(f?.name || "");
+
+// แปลงหน้าแรกของ PDF เป็นรูป (ทำในเบราว์เซอร์ ไม่ได้อัปโหลดตัว PDF)
+async function pdfToImage(file) {
+  const lib = await import(`${PDFJS}/legacy/build/pdf.min.mjs`);
+  lib.GlobalWorkerOptions.workerSrc = `${PDFJS}/legacy/build/pdf.worker.min.mjs`;
+  const task = lib.getDocument({ data: await file.arrayBuffer(), cMapUrl: `${PDFJS}/cmaps/`, cMapPacked: true, standardFontDataUrl: `${PDFJS}/standard_fonts/`, isEvalSupported: false });
+  try {
+    const doc = await task.promise, page = await doc.getPage(1);
+    const size = page.getViewport({ scale: 1 }), view = page.getViewport({ scale: 1400 / Math.max(size.width, size.height) });
+    const c = document.createElement("canvas");
+    c.width = Math.round(view.width); c.height = Math.round(view.height);
+    await page.render({ canvasContext: c.getContext("2d"), viewport: view }).promise;
+    const blob = await new Promise((done) => c.toBlob(done, "image/jpeg", 0.92));
+    return { blob, pages: doc.numPages };
+  } catch (e) {
+    throw new Error(e?.name === "PasswordException" ? "PDF นี้ตั้งรหัสผ่านไว้ กรุณาใช้ไฟล์ที่ไม่มีรหัส" : "เปิด PDF นี้ไม่ได้");
+  } finally {
+    await task.destroy();
+  }
+}
+
 function resize(file) {
   return new Promise((resolve, reject) => {
-    if (!file?.type.startsWith("image/")) return reject(new Error("กรุณาเลือกไฟล์รูปภาพ (ถ้าเป็น PDF ให้บันทึกเป็นรูปก่อน)"));
+    if (!file?.type.startsWith("image/")) return reject(new Error("กรุณาเลือกไฟล์รูปภาพหรือ PDF"));
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
       URL.revokeObjectURL(url);
@@ -33,7 +56,7 @@ export function openForm(ctx, title, fields, values, onSave) {
     ? `<label>${esc(label)}<textarea name="${name}">${esc(values[name])}</textarea></label>`
     : `<label>${esc(label)}<input name="${name}" value="${esc(values[name])}" ${name === "title" || name === "name" ? "required" : ""}></label>`;
   const main = fields.map(([k, label, kind]) => kind === "image"
-    ? `<div>${esc(label)}</div><div class="drop" data-key="${k}" tabindex="0" role="button"><img alt="" hidden><span>ลากรูปมาวาง หรือแตะเพื่อเลือก</span><input type="file" accept="image/*" hidden></div><button type="button" class="btn small danger" data-clear="${k}" style="margin-bottom:12px">ลบรูป</button>`
+    ? `<div>${esc(label)}</div><div class="drop" data-key="${k}" tabindex="0" role="button"><img alt="" hidden><span>ลากรูปหรือ PDF มาวาง หรือแตะเพื่อเลือก</span><input type="file" accept="image/*,application/pdf,.pdf" hidden></div><button type="button" class="btn small danger" data-clear="${k}" style="margin-bottom:12px">ลบรูป</button>`
     : control(k, label, kind)).join("");
   const english = fields.filter(([k, , kind]) => kind !== "image" && TRANSLATABLE.includes(k)).map(([k, label, kind]) => control(k + "_en", label + " (อังกฤษ)", kind)).join("");
   dlg.className = "";
@@ -44,7 +67,23 @@ export function openForm(ctx, title, fields, values, onSave) {
     const key = zone.dataset.key, input = $("input", zone), pic = $("img", zone);
     const show = (src) => { pic.hidden = !src; if (src) pic.src = src; else pic.removeAttribute("src"); };
     if (values[key]) ctx.store.image(values[key]).then(show).catch(() => {});
-    const take = (f) => run(async () => { pending[key] = await resize(f); show(pending[key]); });
+    const take = async (f) => {
+      const submit = $("[type=submit]", dlg);
+      submit.disabled = true; // กันกดบันทึกก่อนแปลงรูปเสร็จ
+      if (isPdf(f)) toast("กำลังแปลง PDF…");
+      await run(async () => {
+        let source = f, note = "";
+        if (isPdf(f)) {
+          const { blob, pages } = await pdfToImage(f);
+          source = blob;
+          note = pages > 1 ? `แปลงแล้ว ใช้เฉพาะหน้าแรกจาก ${pages} หน้า` : "แปลง PDF เป็นรูปแล้ว";
+        }
+        pending[key] = await resize(source);
+        show(pending[key]);
+        if (note) toast(note);
+      });
+      submit.disabled = false;
+    };
     zone.onclick = (e) => { if (e.target !== input) input.click(); };
     zone.onkeydown = (e) => { if (e.key === "Enter") input.click(); };
     input.onchange = () => input.files[0] && take(input.files[0]);
