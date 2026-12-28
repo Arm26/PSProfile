@@ -1,14 +1,23 @@
 // หน้าตาของแต่ละหน้า (หน้าบ้าน) ส่วนปุ่มแก้ไขมาจาก ctx.ui ที่หลังบ้านส่งเข้ามา
 import { esc, nl, safeUrl, tags } from "../shared/util.js";
 import { L, T, getLang } from "../shared/i18n.js";
-import { TYPES, ROLES, ROLES_EN, menu, menuLabel, homeBlocks, ofType, isPageId } from "../shared/model.js";
+import { TYPES, ROLES, ROLES_EN, DATED, menu, menuLabel, homeBlocks, sorted, isPageId } from "../shared/model.js";
 import { labHtml } from "./lab.js";
 
 export function createViews(ctx) {
-  const list = (type) => ofType(ctx.data, type);
+  const list = (type) => sorted(ctx.data, type);
+  // ช่วงวันที่อบรม เช่น 7–8 ธ.ค. 2569 ถ้าไม่มีวันที่ใช้ปีที่กรอกไว้
+  function trained(it) {
+    const from = Date.parse(it.date || it.dateEnd || ""), to = Date.parse(it.dateEnd || it.date || "");
+    if (!from) return String(T(it, "year"));
+    const f = new Intl.DateTimeFormat(getLang() === "en" ? "en-GB" : "th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    return f.formatRange(from, Math.max(from, to));
+  }
+  const certLabels = (i) => [...new Set([T(i, "category"), ...tags(T(i, "tags"))].filter(Boolean))];
   const editing = () => ctx.ui.editing;
   const typeName = (t) => L(TYPES[t].name, TYPES[t].en);
 
+  const driveThumb = (link) => { const m = String(link || "").match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]+)/); return m && safeUrl(link) && `<a href="${safeUrl(link)}" target="_blank" rel="noopener"><img class="shot" src="https://drive.google.com/thumbnail?id=${m[1]}&sz=w1000" alt=""></a>`; };
   const img = (id, alt, cls, zoom) => id
     ? (zoom ? `<button class="shot" data-act="zoom" data-img="${esc(id)}" aria-label="${L("ดูภาพ", "View image")} ${esc(alt)}"><img class="shot" data-src="${esc(id)}" alt="${esc(alt)}"></button>` : `<img class="${cls}" data-src="${esc(id)}" alt="${esc(alt)}">`)
     : `<div class="${cls}">${L("ยังไม่มีรูป", "No image")}</div>`;
@@ -22,27 +31,27 @@ export function createViews(ctx) {
     if (it.type === "timeline") body = `<div class="year">${esc(T(it, "year"))}</div>${title}<div class="muted">${desc}</div>`;
     else if (it.type === "experience" || it.type === "education") body = `${title}<div>${esc(T(it, "org"))}</div><div class="year">${esc(T(it, "period"))}</div><div class="muted">${desc}</div>`;
     else if (it.type === "skills") body = title + chips(T(it, "tags"));
-    else if (it.type === "certs") body = `${img(it.image, T(it, "title"), "shot", true)}${title}<div class="muted">${esc([T(it, "org"), T(it, "year"), it.hours && it.hours + L(" ชั่วโมง", " hours")].filter(Boolean).join(" · "))}</div><div class="chips"><span class="chip">${esc(T(it, "category") || L("อื่น ๆ", "Other"))}</span></div>${link}`;
+    else if (it.type === "certs") body = `${(!it.image && driveThumb(it.link)) || img(it.image, T(it, "title"), "shot", true)}${title}<div class="muted">${esc([T(it, "org"), it.hours && it.hours + L(" ชั่วโมง", " hours")].filter(Boolean).join(" · "))}</div><div class="year">${esc([trained(it), T(it, "schedule")].filter(Boolean).join(" · "))}</div><div class="chips">${(certLabels(it).length ? certLabels(it) : [L("อื่น ๆ", "Other")]).map((t) => `<span class="chip">${esc(t)}</span>`).join("")}</div>${link}`;
     else body = `${img(it.image, T(it, "title"), "shot", true)}${title}${it.year ? `<div class="year">${esc(T(it, "year"))}</div>` : ""}<p class="muted">${desc}</p>${chips(T(it, "tags"))}${it.type === "projects" && hasStory(it) ? `<p><a href="#project/${esc(it.id)}">${L("อ่านเรื่องราว", "Read case study")} →</a></p>` : ""}${link}`;
-    return `<article class="card" data-id="${esc(it.id)}">${body}${ctx.ui.cardTools()}</article>`;
+    return `<article class="card" data-id="${esc(it.id)}">${body}${ctx.ui.cardTools(it.type)}</article>`;
   }
 
   function section(type, { limit, more, filtered } = {}) {
     let items = list(type), bar = "";
     if (filtered) {
-      const cat = (i) => T(i, "category") || L("อื่น ๆ", "Other"), all = L("ทั้งหมด", "All");
-      const cats = [all, ...new Set(items.map(cat))];
+      const labels = (i) => certLabels(i).length ? certLabels(i) : [L("อื่น ๆ", "Other")], all = L("ทั้งหมด", "All");
+      const cats = [all, ...new Set(items.flatMap(labels))];
       if (!cats.includes(ctx.filter)) ctx.filter = all;
       if (!editing()) {
         bar = `<div class="chips no-print" style="margin-bottom:16px">${cats.map((c) => `<button class="chip ${c === ctx.filter ? "on" : ""}" data-act="filter" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>`;
-        if (ctx.filter !== all) items = items.filter((i) => cat(i) === ctx.filter);
+        if (ctx.filter !== all) items = items.filter((i) => labels(i).includes(ctx.filter));
       }
     }
-    if (limit && !editing()) items = items.slice(-limit);
+    if (limit && !editing()) items = DATED.includes(type) ? items.slice(0, limit) : items.slice(-limit);
     if (!items.length && !editing() && ["activities", "projects"].includes(type)) return "";
     const layout = type === "timeline" ? "list timeline" : ["experience", "education", "skills"].includes(type) ? "list" : "grid";
     const action = editing() ? ctx.ui.addButton(type) : more ? `<a href="#${more}">${L("ดูทั้งหมด", "See all")} →</a>` : "";
-    return `<section><div class="head"><h2>${typeName(type)}</h2>${action}</div>${bar}<div class="${layout}" data-sort="${type}">${items.map(card).join("")}</div></section>`;
+    return `<section><div class="head"><h2>${typeName(type)}</h2>${action}</div>${bar}<div class="${layout}" ${DATED.includes(type) ? "" : `data-sort="${type}"`}>${items.map(card).join("")}</div></section>`;
   }
 
   function contactLinks() {
@@ -71,16 +80,16 @@ export function createViews(ctx) {
     },
     hr() {
       const s = ctx.data.site;
-      const rows = (type, n, f) => list(type).slice(-n).reverse().map(f).join("");
+      const rows = (type, n, f) => (DATED.includes(type) ? list(type).slice(0, n) : list(type).slice(-n).reverse()).map(f).join("");
       const job = (i) => `<li><b>${esc(T(i, "title"))}</b> · ${esc(T(i, "org"))} <span class="muted">${esc(T(i, "period"))}</span></li>`;
       return `<section class="hr"><div class="head"><div><h1>${esc(T(s, "name"))}</h1><h2>${esc(T(s, "title"))}</h2></div>${printButton()}</div>
         <div class="hrtop"><div>${contactChips()}<p>${nl(T(s, "summary"))}</p></div><figure class="qr"><div id="qr"></div><figcaption class="muted">${L("สแกนเพื่อดูผลงานออนไลน์", "Scan to view online")}</figcaption></figure></div>
-        <div class="hrgrid"><div><h3>${typeName("skills")}</h3>${list("skills").map((i) => `<p><b>${esc(T(i, "title"))}:</b> ${esc(T(i, "tags"))}</p>`).join("")}<h3>${typeName("certs")}</h3><ul>${rows("certs", 4, (i) => `<li>${esc(T(i, "title"))} (${esc(T(i, "year"))})</li>`)}</ul></div>
+        <div class="hrgrid"><div><h3>${typeName("skills")}</h3>${list("skills").map((i) => `<p><b>${esc(T(i, "title"))}:</b> ${esc(T(i, "tags"))}</p>`).join("")}<h3>${typeName("certs")}</h3><ul>${rows("certs", 4, (i) => `<li>${esc(T(i, "title"))} <span class="muted">${esc(trained(i))}</span></li>`)}</ul></div>
         <div><h3>${typeName("experience")}</h3><ul>${rows("experience", 3, job)}</ul><h3>${typeName("education")}</h3><ul>${rows("education", 2, job)}</ul><h3>${typeName("projects")}</h3><ul>${rows("projects", 3, (i) => `<li><a href="#project/${esc(i.id)}">${esc(T(i, "title"))}</a></li>`)}</ul></div></div></section>`;
     },
     resume() {
       const s = ctx.data.site;
-      return `<section><div class="head"><div><h1>${esc(T(s, "name"))}</h1><h2>${esc(T(s, "title"))}</h2></div>${printButton()}</div>${contactChips()}<p>${nl(T(s, "summary"))}</p></section>${section("experience")}${section("education")}${section("skills")}<section><h2>${L("การอบรมและเกียรติบัตร", "Training and certificates")}</h2><ul>${list("certs").map((c) => `<li>${esc(T(c, "title"))} — ${esc(T(c, "org"))} (${esc(T(c, "year"))})</li>`).join("")}</ul></section>`;
+      return `<section><div class="head"><div><h1>${esc(T(s, "name"))}</h1><h2>${esc(T(s, "title"))}</h2></div>${printButton()}</div>${contactChips()}<p>${nl(T(s, "summary"))}</p></section>${section("experience")}${section("education")}${section("skills")}<section><h2>${L("การอบรมและเกียรติบัตร", "Training and certificates")}</h2><ul>${list("certs").map((c) => `<li>${esc(T(c, "title"))} — ${esc(T(c, "org"))} (${esc(trained(c))})</li>`).join("")}</ul></section>`;
     },
     timeline: () => section("timeline"),
     certs: () => section("certs", { filtered: true }),

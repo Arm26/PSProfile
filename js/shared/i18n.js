@@ -19,4 +19,4 @@ export function T(obj, key) {
   }
   return obj?.[key] ?? "";
 }
-export const TRANSLATABLE = ["name", "title", "roles", "status", "intro", "summary", "location", "org", "period", "desc", "category", "tags", "problem", "action", "result", "text"];
+export const TRANSLATABLE = ["name", "title", "roles", "status", "intro", "summary", "location", "org", "period", "desc", "category", "schedule", "tags", "problem", "action", "result", "text"];

@@ -1,5 +1,5 @@
 // ฟอร์มเพิ่ม/แก้ไขข้อมูล และรูปแบบเว็บ
-import { $, esc, run, toast } from "../shared/util.js";
+import { $, esc, run, toast, tags } from "../shared/util.js";
 import { TRANSLATABLE } from "../shared/i18n.js";
 import { THEMES, themeOf } from "../shared/model.js";
 
@@ -54,11 +54,11 @@ export function openForm(ctx, title, fields, values, onSave) {
   const dlg = $("#dlg"), pending = {}; // ฟิลด์รูปที่เปลี่ยน: dataURL หรือ "" เมื่อลบรูป
   const control = (name, label, kind) => kind === "textarea"
     ? `<label>${esc(label)}<textarea name="${name}">${esc(values[name])}</textarea></label>`
-    : `<label>${esc(label)}<input name="${name}" value="${esc(values[name])}" ${name === "title" || name === "name" ? "required" : ""}></label>`;
+    : `<label>${esc(label)}<input ${kind === "date" ? `type="date"` : ""} name="${name}" value="${esc(values[name])}" ${name === "title" || name === "name" ? "required" : ""}></label>`;
   const main = fields.map(([k, label, kind]) => kind === "image"
     ? `<div>${esc(label)}</div><div class="drop" data-key="${k}" tabindex="0" role="button"><img alt="" hidden><span>ลากรูปหรือ PDF มาวาง หรือแตะเพื่อเลือก</span><input type="file" accept="image/*,application/pdf,.pdf" hidden></div><button type="button" class="btn small danger" data-clear="${k}" style="margin-bottom:12px">ลบรูป</button>`
     : control(k, label, kind)).join("");
-  const english = fields.filter(([k, , kind]) => kind !== "image" && TRANSLATABLE.includes(k)).map(([k, label, kind]) => control(k + "_en", label + " (อังกฤษ)", kind)).join("");
+  const english = fields.filter(([k, , kind]) => kind !== "image" && kind !== "date" && TRANSLATABLE.includes(k)).map(([k, label, kind]) => control(k + "_en", label + " (อังกฤษ)", kind)).join("");
   dlg.className = "";
   dlg.innerHTML = `<form><h2>${esc(title)}</h2>${main}${english ? `<details class="more"><summary>ภาษาอังกฤษ (ไม่บังคับ)</summary>${english}</details>` : ""}<div class="actions"><button class="btn primary" type="submit">บันทึก</button><button class="btn" type="button" data-close>ยกเลิก</button></div></form>`;
   // ช่องอังกฤษไม่บังคับกรอก
@@ -92,6 +92,28 @@ export function openForm(ctx, title, fields, values, onSave) {
     zone.ondrop = (e) => { e.preventDefault(); zone.classList.remove("over"); take(e.dataTransfer.files[0]); };
     $(`[data-clear="${key}"]`, dlg).onclick = () => { pending[key] = ""; show(""); };
   });
+  // แท็กและหมวดหมู่ที่เคยใช้ กดเพื่อเติมได้เลย
+  for (const key of ["category", "tags"]) {
+    const field = $(`[name="${key}"]`, dlg);
+    const used = [...new Set(ctx.data.items.filter((i) => i.type === values.type).flatMap((i) => key === "tags" ? tags(i.tags) : [i.category]).filter(Boolean))];
+    if (!field || !used.length) continue;
+    const box = document.createElement("div");
+    box.className = "chips suggest";
+    box.innerHTML = used.map((t) => `<button type="button" class="chip">${esc(t)}</button>`).join("");
+    box.onclick = (e) => {
+      const chip = e.target.closest("button");
+      if (!chip) return;
+      field.value = key === "tags" ? [...new Set([...tags(field.value), chip.textContent])].join(", ") : chip.textContent;
+    };
+    field.closest("label").after(box);
+  }
+  // วันสิ้นสุดต้องไม่ก่อนวันเริ่ม
+  const start = $("[name=date]", dlg), end = $("[name=dateEnd]", dlg);
+  if (start && end) {
+    const link = () => end.min = start.value;
+    start.addEventListener("input", link);
+    link();
+  }
   $("[data-close]", dlg).onclick = () => dlg.close();
   $("form", dlg).onsubmit = async (e) => {
     e.preventDefault();

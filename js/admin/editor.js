@@ -1,6 +1,6 @@
 // ปุ่มแก้ไขบนหน้าเว็บ ลากวาง และคำสั่งของผู้ดูแล
 import { $, run } from "../shared/util.js";
-import { TYPES, BLOCKS, SITE_FIELDS, ROLES, ROLES_EN, homeBlocks, ofType } from "../shared/model.js";
+import { TYPES, BLOCKS, SITE_FIELDS, ROLES, ROLES_EN, DATED, homeBlocks, ofType } from "../shared/model.js";
 import { openForm, styleForm } from "./forms.js";
 import { menuForm } from "./menu.js";
 import { exportData, importData } from "./backup.js";
@@ -50,7 +50,7 @@ export function createEditor() {
 
   return {
     editing: true,
-    cardTools: () => `<div class="tools"><button class="btn small handle" aria-label="ลากเพื่อย้าย">⠿ ลาก</button><button class="btn small" data-act="up" aria-label="เลื่อนขึ้น">↑</button><button class="btn small" data-act="down" aria-label="เลื่อนลง">↓</button><button class="btn small" data-act="edit">แก้ไข</button><button class="btn small danger" data-act="del">ลบ</button></div>`,
+    cardTools: (type) => `<div class="tools">${DATED.includes(type) ? "" : `<button class="btn small handle" aria-label="ลากเพื่อย้าย">⠿ ลาก</button><button class="btn small" data-act="up" aria-label="เลื่อนขึ้น">↑</button><button class="btn small" data-act="down" aria-label="เลื่อนลง">↓</button>`}<button class="btn small" data-act="edit">แก้ไข</button><button class="btn small danger" data-act="del">ลบ</button></div>`,
     blockTools: () => `<div class="tools"><button class="btn small handle">⠿ ลาก</button><button class="btn small" data-act="bup" aria-label="เลื่อนขึ้น">↑</button><button class="btn small" data-act="bdown" aria-label="เลื่อนลง">↓</button><button class="btn small" data-act="bedit">แก้ไข</button><button class="btn small danger" data-act="bdel">ลบ</button></div>`,
     addButton: (type) => `<button class="btn" data-act="add" data-type="${type}">+ เพิ่ม</button>`,
     addBar: () => `<div class="actions addbar"><b>+ เพิ่มบล็อก:</b>${Object.entries(BLOCKS).map(([k, v]) => `<button class="btn small" data-act="badd" data-kind="${k}">${v.name}</button>`).join("")}</div>`,

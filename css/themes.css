@@ -64,3 +64,6 @@ body.theme-minimal{background:var(--bg)}
 
 /* หัวเว็บ: ปุ่มภาษาและโหมดอยู่แถวเดียวกับเมนูเสมอ */
 @media (min-width:761px){.top{flex-wrap:nowrap}.top nav{flex:1 1 0;min-width:0;justify-content:flex-end}.top .brand{flex:0 1 auto;white-space:nowrap}}
+
+.suggest{margin:-4px 0 12px}
+.suggest .chip{cursor:pointer}
